@@ -7,7 +7,7 @@ exec(src[src.index('# ---------------- HTML'):src.index('html="<html>')])
 import pandas as pd, numpy as np
 FAMILIES={
  'Site, line and venue':['home favorite','road favorite','neutral site','fav −1 to −3','fav −3.5 to −6.5','fav −7 to −9.5','fav −10 or more','division game','dome','outdoors'],
- 'Slot':['Thursday night','Sunday early window','Sunday late window','Sunday night','Monday night'],
+ 'Slot':['Thursday night','Sunday night','Monday night'],
  'Last result':['off a win','off a loss','off a 1-score win','off a 1-score loss','off a win by 14+','off a win by 20+','off a loss by 14+','off an upset win as dog','off a loss as favorite','off a cover','off an ATS miss','off a home game','off a road game','off a prime-time game','off a division game','2nd straight home game','2nd straight road game'],
  'Prior-week line':['off a loss as home favorite','off a win as home favorite','off a loss as road favorite','off a win as road favorite','off a loss as a dog','off a win as road dog','off a loss as fav vs division opp','off a win as fav vs division opp','favored by 3+ last week','favored by 7+ last week','dog of 3+ last week','dog of 7+ last week','favorite last week, dog now','dog last week, favorite now','line moved toward team 3+ vs last week','line moved against team 3+ vs last week'],
  'Last box score':['scored ≤21 last','scored ≥30 last','scored 27–33 last','allowed ≤21 last','allowed ≥27 last','allowed ≥30 last','off yards ≤300 last','off yards ≥400 last','TO ≤1 last','TO ≥3 last'],
@@ -20,7 +20,7 @@ FAMILIES={
 }
 EXTRA={'home favorite':lambda x:x.home&~x.neutral,'road favorite':lambda x:(~x.home)&~x.neutral,'neutral site':lambda x:x.neutral,
  'fav −1 to −3':lambda x:x.line.abs()<=3,'fav −3.5 to −6.5':lambda x:(x.line.abs()>=3.5)&(x.line.abs()<=6.5),'fav −7 to −9.5':lambda x:(x.line.abs()>=7)&(x.line.abs()<=9.5),'fav −10 or more':lambda x:x.line.abs()>=10,
- 'division game':lambda x:x.dv,'Thursday night':lambda x:x.slot=='Thursday night','Sunday early window':lambda x:x.slot=='Sunday early window','Sunday late window':lambda x:x.slot=='Sunday late window','Sunday night':lambda x:x.slot=='Sunday night','Monday night':lambda x:x.slot=='Monday night'}
+ 'division game':lambda x:x.dv,'Thursday night':lambda x:x.slot=='Thursday night','Sunday night':lambda x:x.slot=='Sunday night','Monday night':lambda x:x.slot=='Monday night'}
 def mask(x,k): return pd.Series(EXTRA[k](x) if k in EXTRA else T[k](x),index=x.index).fillna(False).astype(bool)
 def z(p,n): return (p-.5)/math.sqrt(.25/n) if n else float('nan')
 def pctf(p): return f"{100*p:.1f}%"
@@ -84,7 +84,7 @@ for name,score,plus,minus in sorted(detail,key=lambda t:-t[1]): P(f"- <span clas
 P("")
 HG=H[H.home].copy()
 GF={
- 'Slot':{'Thursday night':lambda x:x.slot=='Thursday night','Sunday early window':lambda x:x.slot=='Sunday early window','Sunday late window':lambda x:x.slot=='Sunday late window','Sunday night':lambda x:x.slot=='Sunday night','Monday night':lambda x:x.slot=='Monday night'},
+ 'Slot':{'Thursday night':lambda x:x.slot=='Thursday night','Sunday night':lambda x:x.slot=='Sunday night','Monday night':lambda x:x.slot=='Monday night'},
  'Venue and line':{'dome':lambda x:x.dome,'outdoors':lambda x:~x.dome,'division game':lambda x:x.dv,'non-division':lambda x:~x.dv,'line within 3':lambda x:x.line.abs()<=3,'favorite by 3.5 to 6.5':lambda x:(x.line.abs()>=3.5)&(x.line.abs()<=6.5),'favorite by 7+':lambda x:x.line.abs()>=7,'home dog':lambda x:x.dog,'home favorite':lambda x:x.fav,'neutral site':lambda x:x.neutral},
  'Total band':{'total ≤39':lambda x:x.total_line<=39,'total 39.5–43':lambda x:(x.total_line>39)&(x.total_line<=43),'total 43.5–46':lambda x:(x.total_line>43)&(x.total_line<=46),'total 46.5–49':lambda x:(x.total_line>46)&(x.total_line<=49),'total 49.5–52':lambda x:(x.total_line>49)&(x.total_line<=52),'total ≥52.5':lambda x:x.total_line>=52.5},
  'Last week totals':{'both teams went over last week':lambda x:(x.last_ou==1)&(x.opp_last_ou==1),'both teams went under last week':lambda x:(x.last_ou==-1)&(x.opp_last_ou==-1),'home went over last week':lambda x:x.last_ou==1,'visitor went over last week':lambda x:x.opp_last_ou==1,'split (one over, one under)':lambda x:((x.last_ou==1)&(x.opp_last_ou==-1))|((x.last_ou==-1)&(x.opp_last_ou==1))},

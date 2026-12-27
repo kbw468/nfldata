@@ -23,8 +23,7 @@ def slot_of(weekday,hour):
     if weekday=='Thursday' and hour>=19: return 'Thursday night'
     if weekday=='Monday' and hour>=19: return 'Monday night'
     if weekday=='Sunday' and hour>=20: return 'Sunday night'
-    if weekday=='Sunday' and hour<=13: return 'Sunday early window'
-    if weekday=='Sunday': return 'Sunday late window'
+    if weekday=='Sunday': return 'Sunday afternoon'
     if weekday=='Saturday': return 'Saturday'
     return str(weekday)
 rows=[]
@@ -112,17 +111,19 @@ def sline(v): return f"{v:+.1f}".replace('-','−')
 def fnum(v,dec=1): return ('' if pd.isna(v) else f"{v:+.{dec}f}".replace('-','−'))
 def anchors(s):
     site='home' if s.home else 'road'; role='favorite' if s.fav else 'dog'; rs='fav' if s.fav else 'dog'; b=bucket(s.line); slot=s.slot
-    base=(H.fav if s.fav else H.dog); sitem=base&(H.home==s.home)&~H.neutral; A=[]
+    base=(H.fav if s.fav else H.dog); sitem=base&(H.home==s.home)&~H.neutral; A=[]; PRIME=slot in ('Thursday night','Sunday night','Monday night')
     if s.neutral:
-        A.append((f"{role} (all sites)",base)); A.append((f"{rs} {b} (all sites)",base&bmask(H,s.line))); A.append((f"{slot} {role} (all sites)",base&(H.slot==slot)))
+        A.append((f"{role} (all sites)",base)); A.append((f"{rs} {b} (all sites)",base&bmask(H,s.line)))
+        if PRIME: A.append((f"{slot} {role} (all sites)",base&(H.slot==slot)))
         if s.dv: A.append((f"division {role} (all sites)",base&H.dv))
         return A
-    A.append((f"{site} {role}",sitem)); A.append((f"{slot} {site} {role}",sitem&(H.slot==slot)))
+    A.append((f"{site} {role}",sitem))
+    if PRIME: A.append((f"{slot} {site} {role}",sitem&(H.slot==slot)))
     if s.dv: A.append((f"division {site} {role}",sitem&H.dv))
     A.append((f"{site} {rs} {b}",sitem&bmask(H,s.line)))
     if s.dv: A.append((f"division {site} {rs} {b}",sitem&H.dv&bmask(H,s.line)))
-    if s.dv: A.append((f"{slot} division {site} {role}",sitem&(H.slot==slot)&H.dv))
-    A.append((f"{slot} {rs} {b}",base&(H.slot==slot)&bmask(H,s.line)))
+    if s.dv and PRIME: A.append((f"{slot} division {site} {role}",sitem&(H.slot==slot)&H.dv))
+    if PRIME: A.append((f"{slot} {rs} {b}",base&(H.slot==slot)&bmask(H,s.line)))
     seen={}; outA=[]
     for k,m in A:
         key=frozenset(H.index[m])
@@ -305,7 +306,8 @@ for _,gm in games.iterrows():
         w,l,p,pc,n=rec(H[curm])
         stacks.append(f"- <span class=team>{s.team} {sline(s.line)}</span> — one population: {base_k}{''.join('; '+c for c in chosen)}. ATS {wlp(w,l,p)} ({100*pc:.1f}%, n={n}). Not added (n would fall under 10, or the trait does not narrow the population): {', '.join(notadded[:9])}….")
     tl=gm.total_line; P(f"## 5. Total {tl}\n"); hg=H[H.home]
-    GT={(gm.weekday+' night' if h.prime else h.slot): (lambda x,sl=h.slot: x.slot==sl), ('dome' if h.dome else 'outdoors'): ((lambda x: x.dome) if h.dome else (lambda x: ~x.dome))}
+    GT={('dome' if h.dome else 'outdoors'): ((lambda x: x.dome) if h.dome else (lambda x: ~x.dome))}
+    if h.prime: GT[gm.weekday+' night']=(lambda x,sl=h.slot: x.slot==sl)
     if h.dv: GT['division game']=lambda x:x.dv
     if abs(h.line)<=3: GT['line within 3']=lambda x:x.line.abs()<=3
     if h.dog: GT['home dog']=lambda x:x.dog
