@@ -2,6 +2,7 @@
 import sys,os,math,itertools,warnings,hashlib; warnings.filterwarnings('ignore')
 SP=os.path.dirname(os.path.abspath(__file__)); os.chdir(SP)
 MODE=sys.argv[1] if len(sys.argv)>1 else 'week'; W=int(sys.argv[2]) if len(sys.argv)>2 else 16
+HIST=os.environ.get('HIST','window'); AGREE=os.environ.get('AGREE','halves'); MONO=os.environ.get('MONO','0')=='1'; TAG=os.environ.get('TAG','')
 src=open('gen.py').read(); pre=src[:src.index('# ---------------- per game')]; sys.argv=['gen.py',str(W)]; exec(pre)
 import numpy as np, pandas as pd
 D=d[(d.season<=2025)&(d.cover.notna())].reset_index(drop=True)
@@ -27,7 +28,11 @@ def side_score(s,hmask,split):
         try:
             if bool(tt(row,t).iloc[0]): trs.append(t)
         except Exception: pass
-    first=season<=split; seen=set(); score=0.0; fo=0; ag=0; rows=[]
+    hs=sorted(set(season[hmask]))
+    if AGREE=='thirds' and len(hs)>=6:
+        k=len(hs)//3; PARTS=[np.isin(season,hs[:k]),np.isin(season,hs[k:2*k]),np.isin(season,hs[2*k:])]
+    else: PARTS=[season<=split,season>split]
+    seen=set(); score=0.0; fo=0; ag=0; rows=[]
     def ev(mm,apc,label,nmin):
         nonlocal score,fo,ag
         c=cover[mm]; w=(c==1).sum(); l=(c==-1).sum(); n=w+l
@@ -35,17 +40,29 @@ def side_score(s,hmask,split):
         key=hashlib.md5(np.packbits(mm).tobytes()).hexdigest()
         if key in seen: return None
         seen.add(key)
-        c1=cover[mm&first]; c2=cover[mm&~first]; w1=(c1==1).sum(); l1=(c1==-1).sum(); w2=(c2==1).sum(); l2=(c2==-1).sum()
-        if w1+l1<5 or w2+l2<5: return None
-        p1=w1/(w1+l1); p2=w2/(w2+l2); pc=w/n
-        if (p1-.5)*(p2-.5)<=0: return None          # halves must agree
+        pc=w/n; ps=[]
+        for pm in PARTS:
+            cc=cover[mm&pm]; ww=(cc==1).sum(); ll=(cc==-1).sum()
+            if ww+ll<4: return None
+            ps.append(ww/(ww+ll))
+        if any((p-.5)*(pc-.5)<=0 for p in ps): return None   # every part on the same side of 50 as the whole
+        p1,p2=ps[0],ps[-1]
         ex=pc-apc; score+=ex*math.sqrt(n); fo+=ex>=.08; ag+=ex<=-.08
         rows.append((abs(ex)*math.sqrt(n),label,w,l,pc,n,p1,p2,ex,apc,ai)); return (abs(ex)*math.sqrt(n),mm,label)
     for ai,m in enumerate(A):
         c=cover[m]; aw=(c==1).sum(); al=(c==-1).sum()
         if aw+al<10: continue
         apc=aw/(aw+al); pairs=[]
+        single={}
+        if MONO:
+            for t in trs:
+                c_=cover[m&TM[t]]; w_=(c_==1).sum(); l_=(c_==-1).sum(); single[t]=(w_/(w_+l_)-apc) if w_+l_>=10 else 0.0
         for t1,t2 in itertools.combinations(trs,2):
+            if MONO:
+                c_=cover[m&TM[t1]&TM[t2]]; w_=(c_==1).sum(); l_=(c_==-1).sum()
+                if w_+l_<20: continue
+                exp=w_/(w_+l_)-apc
+                if not (single[t1]*exp>0 and single[t2]*exp>0): continue
             r=ev(m&TM[t1]&TM[t2],apc,f"{t1} + {t2}",20)
             if r: pairs.append((r[0],r[1],t1,t2))
         pairs.sort(key=lambda z:-z[0])
@@ -63,12 +80,12 @@ if MODE=='test':
             if len(gg)!=2: continue
             res={}
             for _,s in gg.iterrows():
-                wlo=max(1,s.week-3); hm=hist&(week>=wlo)&(week<=s.week)
+                wlo=max(1,s.week-3); hm=hist&(week>=wlo)&(week<=s.week) if HIST=='window' else hist&(week>=2)
                 sc,fo,ag,rws=side_score(s,hm,split); res[s.team]=(sc,fo,ag,s.cover)
                 for r in rws: cuts.append((Y,int(s.week),gid,s.team,r[1],int(r[2]),int(r[3]),r[5],r[6],r[7],r[8],r[9],r[10],int(s.cover),bool(s.home),bool(s.fav)))
             out.append((Y,gid,res))
         print(Y,len(G)//2,flush=True)
-    import pickle; pickle.dump(out,open('pairscore_test.pkl','wb')); pickle.dump(cuts,open('pairscore_cuts.pkl','wb')); print('cuts',len(cuts))
+    import pickle; pickle.dump(out,open(f'pairscore_test{TAG}.pkl','wb')); pickle.dump(cuts,open(f'pairscore_cuts{TAG}.pkl','wb')); print('cuts',len(cuts))
     # evaluate
     sides=[(Y,t,v[0],v[1],v[2],v[3]) for Y,g,r in out for t,v in r.items()]
     S=pd.DataFrame(sides,columns=['season','team','score','fo','ag','cover'])
@@ -89,7 +106,7 @@ if MODE=='test':
     print("By season, margin ≥ 4:")
     for Y,x in Gm[Gm.margin>=4].groupby('season'): w=(x.cover==1).sum(); l=(x.cover==-1).sum(); print(f"  {Y}: {w}-{l}")
 else:
-    hm=(season<=2025)&(week>=max(1,W-3))&(week<=W); split=2020; res=[]
+    hm=((season<=2025)&(week>=max(1,W-3))&(week<=W)) if HIST=='window' else ((season<=2025)&(week>=2)); split=2020; res=[]
     for _,s in cur[cur.line.notna()].iterrows():
         sc,fo,ag,rows=side_score(s,hm,split); res.append((sc,fo,ag,s,rows))
     res.sort(key=lambda z:-z[0])

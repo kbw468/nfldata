@@ -10,3 +10,4 @@ model_out.txt
 pairscore_test.pkl
 pairscore_test.out
 pairscore_cuts.pkl
+ps_*.out
