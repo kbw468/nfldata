@@ -69,7 +69,6 @@ T={
  'both off a win':lambda x:(x.last_win==1)&(x.opp_last_win==1),'both off a loss':lambda x:(x.last_win==-1)&(x.opp_last_win==-1),
  'trip 200–1000 mi':lambda x:(~x.home)&(x.miles>=200)&(x.miles<=1000),'trip ≥1000 mi':lambda x:(~x.home)&(x.miles>=1000),'short trip <200 mi':lambda x:(~x.home)&(x.miles<200),'0 time zones':lambda x:(~x.home)&(x.tz==0),'2+ time zones':lambda x:(~x.home)&(x.tz>=2),
  'host of a short-trip visitor (<200 mi)':lambda x:(x.home)&(x.opp_miles<200),'host of a visitor off 2+ time zones':lambda x:(x.home)&(x.tz>=2),
- 'next game is home':lambda x:x.next_home==True,'next game is road':lambda x:x.next_home==False,'next game is home non-division':lambda x:(x.next_home==True)&(x.next_dv==False),'next game is road non-division':lambda x:(x.next_home==False)&(x.next_dv==False),'next game is division':lambda x:x.next_dv==True,'next game is prime time':lambda x:x.next_prime==True,'bye next week':lambda x:x.next_rest>=13,
  'off a loss as home favorite':lambda x:(x.last_win==-1)&(x.last_fav==True)&(x.last_home==True),'off a win as home favorite':lambda x:(x.last_win==1)&(x.last_fav==True)&(x.last_home==True),
  'off a loss as road favorite':lambda x:(x.last_win==-1)&(x.last_fav==True)&(x.last_home==False),'off a win as road favorite':lambda x:(x.last_win==1)&(x.last_fav==True)&(x.last_home==False),
  'off a loss as a dog':lambda x:(x.last_win==-1)&(x.last_dog==True),'off a win as road dog':lambda x:(x.last_win==1)&(x.last_dog==True)&(x.last_home==False),
@@ -77,9 +76,8 @@ T={
  'favored by 3+ last week':lambda x:x.last_line<=-3,'favored by 7+ last week':lambda x:x.last_line<=-7,'dog of 3+ last week':lambda x:x.last_line>=3,'dog of 7+ last week':lambda x:x.last_line>=7,
  'favorite last week, dog now':lambda x:(x.last_fav==True)&x.dog,'dog last week, favorite now':lambda x:(x.last_dog==True)&x.fav,
  'line moved toward team 3+ vs last week':lambda x:(x.last_line-x.line)>=3,'line moved against team 3+ vs last week':lambda x:(x.line-x.last_line)>=3,
- 'opponent has bye next week':lambda x:x.opp_next_rest>=13,'both off a bye':lambda x:(x.rest>=13)&(x.opp_rest>=13),'both have bye next week':lambda x:(x.next_rest>=13)&(x.opp_next_rest>=13),
+ 'both off a bye':lambda x:(x.rest>=13)&(x.opp_rest>=13),
  'off a bye, opponent not':lambda x:(x.rest>=13)&(x.opp_rest<13),'opponent off a bye, team not':lambda x:(x.opp_rest>=13)&(x.rest<13),
- 'bye next week, opponent not':lambda x:(x.next_rest>=13)&(x.opp_next_rest<13),'opponent bye next week, team not':lambda x:(x.opp_next_rest>=13)&(x.next_rest<13),
  'rest edge ≥6 days':lambda x:x.rest_edge>=6,'rest deficit ≥6 days':lambda x:x.rest_edge<=-6,
  'off a bye after a loss':lambda x:(x.rest>=13)&(x.last_win==-1),'off a bye after a win':lambda x:(x.rest>=13)&(x.last_win==1),
  'opponent off a bye after a loss':lambda x:(x.opp_rest>=13)&(x.opp_last_win==-1),'opponent off a bye after a win':lambda x:(x.opp_rest>=13)&(x.opp_last_win==1),
@@ -170,12 +168,11 @@ for _,gm in games.iterrows():
         return f"{s.team} was a {sline(s.last_line)} {'home' if s.last_home else 'road'} {role} vs {s.last_opp}{' (division)' if s.last_dv else ''} and {'won' if s.last_win==1 else 'lost'} by {abs(int(s.last_margin))}; now {sline(s.line)}, a move of {sline(s.line-s.last_line)} against the team's number"
     P(f"Last game EPA (PBP): {lastline(a)}. {lastline(h)}. Records: {recs(A)[0]}, {recs(Hm)[0]}. ATS: {recs(A)[1]}, {recs(Hm)[1]}.\n")
     P(f"Prior-week line: {prior(a)}. {prior(h)}.\n")
-    P("## 2. Lookahead and rest\n")
+    P("## 2. Rest\n")
     def look(s):
         if pd.isna(s.last_margin): return f"- {s.team}: last game result not yet in the feed. {int(s.rest)} days rest."
         res=('won' if s.last_win==1 else 'lost')+f" by {abs(int(s.last_margin))}"
-        nxt=f"Week {int(s.next_week)}: {'home vs' if s.next_home else 'road at'} {s.next_opp}, {'division' if s.next_dv else 'non-division'}, {s.next_slot}." if pd.notna(s.next_week) else 'Bye next week.'
-        return f"- {s.team}: last played week {int(s.last_week)} ({s.last_slot}, {'home' if s.last_home else 'road'}, {res}). {int(s.rest)} days rest. {nxt}"
+        return f"- {s.team}: last played week {int(s.last_week)} ({s.last_slot}, {'home' if s.last_home else 'road'}, {res}). {int(s.rest)} days rest."
     P(look(a)); P(look(h)); P("")
     stacks=[]
     for sec,s in [(3,h),(4,a)]:
@@ -251,7 +248,6 @@ for _,gm in games.iterrows():
           (f"{'covered' if s.last_cover==1 else 'missed ATS' if s.last_cover==-1 else 'pushed'}", lambda x:x.last_cover==s.last_cover),
           (f"this game {'division' if s.dv else 'non-division'}", lambda x:x.dv==bool(s.dv)),
           (f"{'short week' if s.rest<=5 else 'off a bye' if s.rest>=13 else 'normal rest'}", lambda x:(x.rest<=5) if s.rest<=5 else (x.rest>=13) if s.rest>=13 else ((x.rest>5)&(x.rest<13))),
-          (f"next game {'home' if s.next_home else 'road'}" if pd.notna(s.next_home) else "next game unknown", lambda x:(x.next_home==s.next_home) if pd.notna(s.next_home) else pd.Series(True,index=x.index)),
         ]
         thisrole='favorite' if s.fav else 'dog'; thissite='neutral' if s.neutral else ('home' if s.home else 'road')
         def amask(x,withb):
@@ -318,8 +314,6 @@ for _,gm in games.iterrows():
     if h.rest>=13: GT['home off a bye']=lambda x:x.rest>=13
     if a.rest>=13: GT['visitor off a bye']=lambda x:x.opp_rest>=13
     if a.rest>=13 and h.rest>=13: GT['both off a bye']=lambda x:(x.rest>=13)&(x.opp_rest>=13)
-    if (pd.notna(a.next_rest) and a.next_rest>=13) or (pd.notna(h.next_rest) and h.next_rest>=13): GT['a team has bye next week']=lambda x:(x.next_rest>=13)|(x.opp_next_rest>=13)
-    if pd.notna(a.next_rest) and pd.notna(h.next_rest) and a.next_rest>=13 and h.next_rest>=13: GT['both have bye next week']=lambda x:(x.next_rest>=13)&(x.opp_next_rest>=13)
     if a.last_ou==1 and h.last_ou==1: GT['both teams went over last week']=lambda x:(x.last_ou==1)&(x.opp_last_ou==1)
     if a.last_ou==-1 and h.last_ou==-1: GT['both teams went under last week']=lambda x:(x.last_ou==-1)&(x.opp_last_ou==-1)
     if a.last_score>=27 and h.last_score>=27: GT['both scored 27+ last week']=lambda x:(x.last_score>=27)&(x.opp_last_score>=27)
@@ -344,7 +338,7 @@ for _,gm in games.iterrows():
     tc.sort(key=lambda z:-z[0]); P(md_table(['Cut','Over–Under','Over pct','n'],[c[1:] for c in tc[:24]])+"\n")
     P("## 6. What does not apply\n")
     checks=[('2+ time-zone trip',lambda s:(not s.home) and s.tz>=2),('double-digit dog',lambda s:s.line>=10),('off a 10-point loss',lambda s:s.last_margin<=-10),('off a 20-point win',lambda s:s.last_margin>=20),
-            ('2nd straight home game',lambda s:bool(s.second_home)),('2nd straight road game',lambda s:bool(s.second_road)),('bye next week',lambda s:pd.notna(s.next_rest) and s.next_rest>=13),('opponent has bye next week',lambda s:pd.notna(s.opp_next_rest) and s.opp_next_rest>=13),('off a bye',lambda s:s.rest>=13),('opponent off a bye',lambda s:s.opp_rest>=13),
+            ('2nd straight home game',lambda s:bool(s.second_home)),('2nd straight road game',lambda s:bool(s.second_road)),('off a bye',lambda s:s.rest>=13),('opponent off a bye',lambda s:s.opp_rest>=13),
             ('scored ≤10 last',lambda s:s.last_score<=10),('short week',lambda s:s.rest<=5),('trip ≥1000 mi',lambda s:(not s.home) and s.miles>=1000),('TO ≥3 last',lambda s:s.last_to>=3),
             ('undefeated entering',lambda s:s.losses_before==0),('winless entering',lambda s:s.wins_before==0)]
     for lab,f in checks:
