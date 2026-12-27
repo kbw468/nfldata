@@ -71,10 +71,10 @@ def side_score(s,hmask,split):
                 if t3 in (t1,t2): continue
                 ev(mm&TM[t3],apc,f"{t1} + {t2} + {t3}",15)
     rows.sort(key=lambda z:-z[0]); return score,fo,ag,rows
-if MODE=='test':
+if MODE in ('test','loso'):
     out=[]; cuts=[]
-    for Y in range(2021,2026):
-        hist=season<Y; seasons=sorted(set(season[hist])); split=seasons[len(seasons)//2-1]
+    for Y in range(int(os.environ.get('START','2021')),int(os.environ.get('END','2026'))):
+        hist=(season<Y) if MODE=='test' else ((season!=Y)&(season<=2025)); seasons=sorted(set(season[hist])); split=seasons[len(seasons)//2-1]
         G=D[(D.season==Y)&(D.week>=4)&(D.cover!=0)]
         for gid,gg in G.groupby('game_id'):
             if len(gg)!=2: continue
