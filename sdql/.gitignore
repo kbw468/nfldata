@@ -1,0 +1,8 @@
+dl/
+week*/
+__pycache__/
+*.pkl
+*.html
+*.pdf
+*.log
+*.out
