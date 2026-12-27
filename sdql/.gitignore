@@ -7,3 +7,5 @@ __pycache__/
 *.log
 *.out
 model_out.txt
+pairscore_test.pkl
+pairscore_test.out
