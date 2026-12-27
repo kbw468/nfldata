@@ -9,3 +9,4 @@ __pycache__/
 model_out.txt
 pairscore_test.pkl
 pairscore_test.out
+pairscore_cuts.pkl

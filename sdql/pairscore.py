@@ -40,8 +40,8 @@ def side_score(s,hmask,split):
         p1=w1/(w1+l1); p2=w2/(w2+l2); pc=w/n
         if (p1-.5)*(p2-.5)<=0: return None          # halves must agree
         ex=pc-apc; score+=ex*math.sqrt(n); fo+=ex>=.08; ag+=ex<=-.08
-        rows.append((abs(ex)*math.sqrt(n),label,w,l,pc,n,p1,p2,ex)); return (abs(ex)*math.sqrt(n),mm,label)
-    for m in A:
+        rows.append((abs(ex)*math.sqrt(n),label,w,l,pc,n,p1,p2,ex,apc,ai)); return (abs(ex)*math.sqrt(n),mm,label)
+    for ai,m in enumerate(A):
         c=cover[m]; aw=(c==1).sum(); al=(c==-1).sum()
         if aw+al<10: continue
         apc=aw/(aw+al); pairs=[]
@@ -55,7 +55,7 @@ def side_score(s,hmask,split):
                 ev(mm&TM[t3],apc,f"{t1} + {t2} + {t3}",15)
     rows.sort(key=lambda z:-z[0]); return score,fo,ag,rows
 if MODE=='test':
-    out=[]
+    out=[]; cuts=[]
     for Y in range(2021,2026):
         hist=season<Y; seasons=sorted(set(season[hist])); split=seasons[len(seasons)//2-1]
         G=D[(D.season==Y)&(D.week>=4)&(D.cover!=0)]
@@ -64,10 +64,11 @@ if MODE=='test':
             res={}
             for _,s in gg.iterrows():
                 wlo=max(1,s.week-3); hm=hist&(week>=wlo)&(week<=s.week)
-                sc,fo,ag,_=side_score(s,hm,split); res[s.team]=(sc,fo,ag,s.cover)
+                sc,fo,ag,rws=side_score(s,hm,split); res[s.team]=(sc,fo,ag,s.cover)
+                for r in rws: cuts.append((Y,int(s.week),gid,s.team,r[1],int(r[2]),int(r[3]),r[5],r[6],r[7],r[8],r[9],r[10],int(s.cover),bool(s.home),bool(s.fav)))
             out.append((Y,gid,res))
         print(Y,len(G)//2,flush=True)
-    import pickle; pickle.dump(out,open('pairscore_test.pkl','wb'))
+    import pickle; pickle.dump(out,open('pairscore_test.pkl','wb')); pickle.dump(cuts,open('pairscore_cuts.pkl','wb')); print('cuts',len(cuts))
     # evaluate
     sides=[(Y,t,v[0],v[1],v[2],v[3]) for Y,g,r in out for t,v in r.items()]
     S=pd.DataFrame(sides,columns=['season','team','score','fo','ag','cover'])
@@ -80,7 +81,7 @@ if MODE=='test':
     print("Game pick = higher-scoring side, by margin:")
     rows=[]
     for Y,g,r in out:
-        (ta,va),(tb,vb)=r.items(); hi,lo=(ta,va),(tb,vb) if va[0]>=vb[0] else ((tb,vb),(ta,va))
+        items=sorted(r.items(),key=lambda kv:-kv[1][0]); hi,lo=items
         rows.append((Y,hi[0],hi[1][0]-lo[1][0],hi[1][3]))
     Gm=pd.DataFrame(rows,columns=['season','team','margin','cover'])
     for thr in [0,2,4,6,8,12]:
